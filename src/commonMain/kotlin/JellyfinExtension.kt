@@ -357,6 +357,7 @@ val jellyfin = extension {
 private fun pagingParams(startIndex: Int): List<Pair<String, String>> = listOf(
     "Limit" to JELLYFIN_PAGE_SIZE.toString(),
     "StartIndex" to startIndex.toString(),
+    "Fields" to JELLYFIN_ITEM_FIELDS,
 )
 
 private suspend fun loadAlbumsPage(

@@ -127,10 +127,20 @@ internal fun JellyfinItemDto.toTrack(session: JellyfinSession): Track {
         background = session.backdropImage(albumId.orEmpty(), backdropImageTags.firstOrNull())
         genres = this@toTrack.genres
         plays = userData?.playCount?.toLong()
-        playability = if (sources.isEmpty()) {
-            Playability.Unavailable("No playable media source")
-        } else {
-            Playability.Playable
+        playability = Playability.Playable
+        if (sources.isEmpty()) {
+            // List endpoints can omit MediaSources; fall back to the item id so playback
+            // still works through Jellyfin's universal audio endpoint.
+            streamable(
+                id = id,
+                kind = Streamable.Kind.Audio,
+                quality = 0,
+                label = null,
+                extras = mapOf(
+                    "mediaSourceId" to id,
+                    "container" to "",
+                ),
+            )
         }
         sources.forEach { source ->
             val bitrateKbps = source.bitRate?.let { it / 1000 }

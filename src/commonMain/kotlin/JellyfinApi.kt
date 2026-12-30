@@ -21,6 +21,7 @@ internal const val JELLYFIN_DEVICE_NAME = "Echo"
 internal const val JELLYFIN_CLIENT_VERSION = "1.0.0"
 internal const val JELLYFIN_DEVICE_ID = "echo-jellyfin-extension"
 internal const val JELLYFIN_PAGE_SIZE = 30
+internal const val JELLYFIN_ITEM_FIELDS = "MediaSources,PrimaryImageAspectRatio,Overview"
 
 internal val jellyfinJson = Json {
     ignoreUnknownKeys = true
@@ -80,7 +81,10 @@ internal class JellyfinApi(private val http: HttpClient) {
         val body = getText(
             session = session,
             path = "/Items/$itemId",
-            params = listOf("userId" to session.userId),
+            params = listOf(
+                "userId" to session.userId,
+                "Fields" to JELLYFIN_ITEM_FIELDS,
+            ),
         )
         return withNetworkErrors { jellyfinJson.decodeFromString(body) }
     }
@@ -106,7 +110,7 @@ internal class JellyfinApi(private val http: HttpClient) {
             "userId" to session.userId,
             "Limit" to JELLYFIN_PAGE_SIZE.toString(),
             "StartIndex" to startIndex.toString(),
-            "Fields" to "PrimaryImageAspectRatio,Overview",
+            "Fields" to JELLYFIN_ITEM_FIELDS,
         ),
     )
 

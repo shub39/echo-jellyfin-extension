@@ -6,6 +6,7 @@ import dev.brahmkshatriya.echo.models.Capability
 import dev.brahmkshatriya.echo.models.EchoError
 import dev.brahmkshatriya.echo.models.EchoException
 import dev.brahmkshatriya.echo.models.ImageSource
+import dev.brahmkshatriya.echo.models.Playability
 import dev.brahmkshatriya.echo.models.SettingSchemaItem
 import dev.brahmkshatriya.echo.models.StandardFeedItem
 import dev.brahmkshatriya.echo.models.StreamMedia
@@ -93,6 +94,11 @@ private val SINGLE_TRACK_JSON = """
 
 private val TRACK_JSON = TRACK_ITEM_JSON
 
+private val TRACK_WITHOUT_SOURCES_JSON = """
+    {"Id":"track-2","Name":"Dawn","Type":"Audio","Album":"Night Drive","AlbumId":"album-1",
+     "RunTimeTicks":2100000000,"IndexNumber":2,"ParentIndexNumber":1}
+""".trimIndent()
+
 private val PLAYLIST_JSON = """
     {"Id":"playlist-1","Name":"Late Night","Type":"Playlist","ChildCount":3}
 """.trimIndent()
@@ -149,6 +155,7 @@ private fun EchoTestConfig.configureJellyfin(seedSession: Boolean = true) {
             path.endsWith("/Items/artist-1") -> jsonResponse(ARTIST_JSON)
             path.endsWith("/Items/playlist-1") -> jsonResponse(PLAYLIST_JSON)
             path.endsWith("/Items/track-1") -> jsonResponse(TRACK_JSON)
+            path.endsWith("/Items/track-2") -> jsonResponse(TRACK_WITHOUT_SOURCES_JSON)
             query["ParentId"] == "album-1" -> jsonResponse(SINGLE_TRACK_JSON)
             query["ArtistIds"] == "artist-1" && "MusicAlbum" in types -> jsonResponse(ALBUMS_JSON)
             query["ArtistIds"] == "artist-1" -> jsonResponse(SINGLE_TRACK_JSON)
@@ -269,6 +276,7 @@ class JellyfinExtensionTest {
             assertTrue(albumRequest.url.contains("userId=$USER_ID"))
             assertTrue(albumRequest.url.contains("Limit=30"))
             assertTrue(albumRequest.url.contains("StartIndex=0"))
+            assertTrue(albumRequest.url.contains("Fields=MediaSources"))
 
             val tracksPage = extension.homePage(tab = tabs[1], cursor = null)
             val trackList = assertIs<StandardFeedItem.TrackList>(tracksPage.items.single())
@@ -360,6 +368,27 @@ class JellyfinExtensionTest {
             assertTrue(media.url.contains("MaxStreamingBitrate=320000"))
             assertEquals(TOKEN, media.headers["X-Emby-Token"])
             assertTrue(media.headers["Authorization"].orEmpty().contains("Token=\"$TOKEN\""))
+        }
+    }
+
+    @Test
+    fun trackWithoutMediaSourcesStillPlaysThroughUniversalEndpoint() = runTest(timeout = 30.seconds) {
+        jellyfin.test(start = true, configure = { configureJellyfin() }) {
+            extension.notifyAccountChanged(Account(ACCOUNT_ID, "alice"))
+
+            val loaded = extension.loadTrack(track("track-2", "Dawn"))
+            assertEquals(Playability.Playable, loaded.playability)
+            val streamable = loaded.streamables.single()
+            assertEquals("track-2", streamable.id)
+
+            val media = assertIs<StreamMedia.Http>(
+                extension.resolveStream(loaded, streamable),
+            )
+            assertTrue(media.url.contains("/Audio/track-2/universal"))
+            assertTrue(media.url.contains("MediaSourceId=track-2"))
+
+            val request = httpRequests.last { it.url.contains("/Items/track-2") }
+            assertTrue(request.url.contains("Fields=MediaSources"))
         }
     }
 
