@@ -220,6 +220,7 @@ class JellyfinExtensionTest {
 
             val authRequest = httpRequests.first { it.url.contains("/Users/AuthenticateByName") }
             assertEquals("POST", authRequest.method)
+            assertTrue(authRequest.header("Authorization").orEmpty().contains("MediaBrowser"))
             assertTrue(authRequest.header("X-Emby-Authorization").orEmpty().contains("MediaBrowser"))
             assertTrue(authRequest.bodyAsText().contains("\"Username\":\"alice\""))
             assertTrue(authRequest.bodyAsText().contains("\"Pw\":\"secret\""))
@@ -259,10 +260,12 @@ class JellyfinExtensionTest {
             val cover = assertIs<ImageSource.Url>(albumItem.cover)
             assertTrue(cover.url.contains("/Items/album-1/Images/Primary"))
             assertEquals(TOKEN, cover.headers["X-Emby-Token"])
+            assertTrue(cover.headers["Authorization"].orEmpty().contains("Token=\"$TOKEN\""))
             assertEquals("1", albumsPage.nextCursor)
 
             val albumRequest = httpRequests.last { it.url.contains("IncludeItemTypes=MusicAlbum") }
             assertEquals(TOKEN, albumRequest.header("X-Emby-Token"))
+            assertTrue(albumRequest.header("Authorization").orEmpty().contains("Token=\"$TOKEN\""))
             assertTrue(albumRequest.url.contains("userId=$USER_ID"))
             assertTrue(albumRequest.url.contains("Limit=30"))
             assertTrue(albumRequest.url.contains("StartIndex=0"))
@@ -356,6 +359,7 @@ class JellyfinExtensionTest {
             assertTrue(media.url.contains("MediaSourceId=source-1"))
             assertTrue(media.url.contains("MaxStreamingBitrate=320000"))
             assertEquals(TOKEN, media.headers["X-Emby-Token"])
+            assertTrue(media.headers["Authorization"].orEmpty().contains("Token=\"$TOKEN\""))
         }
     }
 

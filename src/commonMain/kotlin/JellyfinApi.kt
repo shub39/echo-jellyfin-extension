@@ -42,9 +42,11 @@ internal fun normalizeServerUrl(raw: String): String {
 internal fun serverDisplayName(serverUrl: String): String =
     serverUrl.substringAfter("://").substringBefore('/').ifBlank { serverUrl }
 
-private fun embyAuthorizationHeader(): String =
-    "MediaBrowser Client=\"$JELLYFIN_CLIENT_NAME\", Device=\"$JELLYFIN_DEVICE_NAME\", " +
-        "DeviceId=\"$JELLYFIN_DEVICE_ID\", Version=\"$JELLYFIN_CLIENT_VERSION\""
+internal fun embyAuthorizationHeader(token: String? = null): String = buildString {
+    append("MediaBrowser Client=\"$JELLYFIN_CLIENT_NAME\", Device=\"$JELLYFIN_DEVICE_NAME\", ")
+    append("DeviceId=\"$JELLYFIN_DEVICE_ID\", Version=\"$JELLYFIN_CLIENT_VERSION\"")
+    if (!token.isNullOrBlank()) append(", Token=\"$token\"")
+}
 
 internal class JellyfinApi(private val http: HttpClient) {
 
@@ -54,8 +56,13 @@ internal class JellyfinApi(private val http: HttpClient) {
         password: String,
     ): JellyfinAuthResponseDto {
         val body = withNetworkErrors {
+            val authorization = embyAuthorizationHeader()
             val response = http.post("${normalizeServerUrl(serverUrl)}/Users/AuthenticateByName") {
-                header("X-Emby-Authorization", embyAuthorizationHeader())
+                // Jellyfin 10.12+/12 ignores the legacy X-Emby-Authorization header unless
+                // legacy auth is enabled server-side, so send the standard Authorization header.
+                header("Authorization", authorization)
+                header("X-Emby-Authorization", authorization)
+                header("Accept", "application/json")
                 contentType(ContentType.Application.Json)
                 setBody(jellyfinJson.encodeToString(JellyfinLoginRequestDto(username, password)))
             }
@@ -109,6 +116,7 @@ internal class JellyfinApi(private val http: HttpClient) {
         params: List<Pair<String, String>>,
     ): String = withNetworkErrors {
         val response = http.get(session.serverUrl + path) {
+            header("Authorization", embyAuthorizationHeader(session.token))
             header("X-Emby-Token", session.token)
             params.forEach { entry -> parameter(entry.first, entry.second) }
         }

@@ -33,7 +33,10 @@ internal fun mimeTypeForContainer(container: String?): String? = when (
     else -> null
 }
 
-private fun JellyfinSession.imageHeaders(): Map<String, String> = mapOf("X-Emby-Token" to token)
+private fun JellyfinSession.imageHeaders(): Map<String, String> = mapOf(
+    "Authorization" to embyAuthorizationHeader(token),
+    "X-Emby-Token" to token,
+)
 
 internal fun JellyfinSession.primaryImage(
     itemId: String,
@@ -208,7 +211,10 @@ internal fun resolveStreamMedia(
         ?.substringBefore(',')
         ?.trim()
         ?.takeIf { it.isNotBlank() }
-    val headers = mapOf("X-Emby-Token" to session.token)
+    val headers = mapOf(
+        "Authorization" to embyAuthorizationHeader(session.token),
+        "X-Emby-Token" to session.token,
+    )
     return if (mode == STREAM_MODE_DIRECT) {
         val extension = container ?: "mp3"
         val url = buildString {

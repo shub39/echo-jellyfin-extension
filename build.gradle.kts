@@ -14,7 +14,7 @@ echoExtensionRepo {
     extension("jellyfin") {
         name = "Jellyfin"
         description = "Stream music from your self-hosted Jellyfin server."
-        // icon = "icon.png" // optional: place in assets/icon.png
+        icon = "icon.png"
         tags("music", "streaming", "jellyfin", "self-hosted")
         // adultContent("no") // "no" (default), "maybe", or "yes"
 
