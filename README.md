@@ -1,80 +1,68 @@
-# Echo Extension Template
+# Echo Jellyfin Extension
 
-This is a template for creating an Echo extension. It comes with a working Kotlin/Wasm setup, sample code, tests, and a release workflow so you do not have to start from scratch.
+A [Jellyfin](https://jellyfin.org/) music extension for the **Echo** music player, written in Kotlin/Wasm and packaged as a single sandboxed `.ewasm` file.
 
-Extensions built with this template compile to a single sandboxed `.ewasm` package that runs across **Android, Linux, macOS, Windows, iOS, and Web** - all you need locally is **JDK 21**.
+## Features
 
-## Getting Started
+- **Sign in** to any self-hosted Jellyfin server with your username and password (`POST /Users/AuthenticateByName`). The access token is stored in Echo's encrypted credential vault, per account.
+- **Home**: Recent Albums, Recently Added tracks, Most Played tracks and Playlists.
+- **Library**: one tab per music library (`/Users/{userId}/Views`).
+- **Search**: All, Tracks, Albums, Artists and Playlists (`/Items?searchTerm=...`).
+- **Playback**: track load + stream resolution with two modes:
+  - **Auto (Direct Play / Transcode)** — `/Audio/{id}/universal`, lets Jellyfin transcode when needed (bitrate ceiling configurable in settings).
+  - **Direct Play** — `/Audio/{id}/stream.{container}?static=true`.
+- **Albums**, **Artists** (albums + top tracks) and **Playlists** pages with cursor pagination.
 
-### 1. Use or clone this template
-Click **Use this template** on GitHub (or clone this repository), name it whatever you like, and update `rootProject.name` in [settings.gradle.kts](settings.gradle.kts).
+## Settings
 
-### 2. Configure [build.gradle.kts](build.gradle.kts)
-Your extension metadata, permissions, and deep links all live inside the `echoExtensionRepo { ... }` block:
+- **Max Streaming Bitrate** — 320 / 192 / 128 / 96 kbps ceiling used when transcoding.
+- **Stream Mode** — Auto (universal) or Direct Play (static file).
+- **Clear Cache** — clears cached extension data.
 
-- `packageId` - Reverse-DNS identifier for your package (e.g. `dev.brahmkshatriya.echo.extension.myprovider`).
-- `version` & `versionCode` - Semantic version string and a monotonically increasing integer.
-- `minEchoVersion` - Minimum Echo app version required by your extension.
-- `author(name, url)` - Your name/handle and an optional website or profile URL.
-- `repoUrl` - (Optional) Repository URL for your extension.
-- `license` - (Optional) SPDX license identifier (e.g. `GPL-3.0`).
-- `sharedPermissions { ... }` - (Optional) Opt into `storage()` or `credentials()` shared across multiple extensions bundled in the same package.
+## Permissions
 
-Inside `extension("<id>") { ... }`:
-- `<id>` - Unique extension ID (no spaces or special characters). Must match `@Extension("<id>")` in Kotlin (verified automatically by `echoCheck`).
-- `name` - Display name shown in Echo.
-- `description` - Short description shown in Echo's extension manager.
-- `icon` - (Optional) Icon file placed in `assets/` (e.g. `assets/icon.png`).
-- `tags(...)` - Search/category tags for your extension.
-- `adultContent(...)` - (Optional) 18+ content rating: `"no"` (default), `"maybe"`, or `"yes"`.
-- `permissions { ... }` - Host-enforced sandbox allowlist. Only declare what your extension actually uses (`http`, `webSocket`, `tcp`, `udp`, `webView`, `storage`, `credentials`, `extensions`).
-- `links { ... }` - (Optional) `https(...)`, `http(...)`, and `custom(...)` deep-link rules handled via `links { resolve { ... } }`.
+The extension declares `http("*")`, `storage()` and `credentials()`:
 
-### 3. Implement the extension
-Here's where the fun begins. Echo inspects the DSL blocks you wire up inside `extension { ... }` to know which features your extension supports.
+- `http("*")` is required because Jellyfin servers are self-hosted, so the server host is only known at login time.
+- `credentials()` stores the session (server URL, user id, access token) in Echo's encrypted vault.
+- `storage()` is reserved for cached data.
 
-- **How does the DSL work?**
-  - Instead of overriding giant interfaces, you declare a top-level `@Extension("<id>") val ... = extension { ... }` property and add only the blocks you need - like `home`, `search`, `tracks`, `lyrics`, `tracker`, or `auth`.
-  - Check out [`ExampleExtension.kt`](src/commonMain/kotlin/ExampleExtension.kt) to see a complete working starter (flattened right under `src/commonMain/kotlin/`).
-  - **Pro tip:** Hover over any DSL block or host service in your IDE to read its KDoc, and click on everything that is clickable to dive deep into the rabbit hole.
-- **What blocks & services are available?**
-  - **Host services & lifecycle** (`http`, `settings`, `storage`, `credentials`, `webView`, `messages`, `extensions`, `network`, `log`, `events`, `onStart`, `onSelected`, `onStop`) - [`EchoScope`](https://github.com/brahmkshatriya/echo/blob/compose/lib/src/commonMain/kotlin/dsl/CapabilityDsl.kt)
-  - **Feeds** (`home`, `library`, `search`, `feeds`) - [`FeedDslScopes.kt`](https://github.com/brahmkshatriya/echo/blob/compose/lib/src/commonMain/kotlin/dsl/FeedDslScopes.kt)
-  - **Music & Media** (`tracks`, `albums`, `artists`, `playlists`, `radio`) - [`MediaDslScopes.kt`](https://github.com/brahmkshatriya/echo/blob/compose/lib/src/commonMain/kotlin/dsl/MediaDslScopes.kt)
-  - **Lyrics & Tracker** (`lyrics`, `tracker`) - [`LyricsAndTrackerDslScopes.kt`](https://github.com/brahmkshatriya/echo/blob/compose/lib/src/commonMain/kotlin/dsl/LyricsAndTrackerDslScopes.kt)
-  - **Auth, Custom Actions & Deep Links** (`auth`, `actions`, `links`) - [`AuthDslScopes.kt`](https://github.com/brahmkshatriya/echo/blob/compose/lib/src/commonMain/kotlin/dsl/AuthDslScopes.kt) & [`ActionsAndLinksDslScopes.kt`](https://github.com/brahmkshatriya/echo/blob/compose/lib/src/commonMain/kotlin/dsl/ActionsAndLinksDslScopes.kt)
-- **Want a version-matched cheat sheet offline?**
-  ```bash
-  ./gradlew echoDocs
-  ```
-  This generates `build/echo/echo-dsl-reference.md` (if your IDE hides `build/`, enable **Show Excluded Files** or open it from the terminal).
+## Development
 
-### 4. Testing the extension
-There are two ways to test your extension:
+Requirements: **JDK 21** (Gradle wrapper 9.9.4 is pinned by the template).
 
-- **Local testing (Wasmtime):**
-  - Run the unit tests in [`ExampleExtensionTest.kt`](src/commonTest/kotlin/ExampleExtensionTest.kt) directly inside Wasmtime:
-    ```bash
-    ./gradlew wasmWasiWasmtimeTest
-    ```
-  - Validate `@Extension` IDs, assets, `manifest.json`, and offline Wasm instantiation:
-    ```bash
-    ./gradlew echoCheck
-    ```
-  - Run headless host smoke checks (add `-PechoTestLive=true` to allow live HTTP requests):
-    ```bash
-    ./gradlew echoTest
-    ```
-- **App testing:**
-  - Build the `.ewasm` package:
-    ```bash
-    ./gradlew echoPackage
-    ```
-  - Grab `build/echo/<id>-<version>.ewasm` and install it directly in Echo (open, share, or drag-and-drop it into the app on Android, Desktop, iOS, or Web).
+```bash
+# Run commonTest suites offline on Wasmtime
+./gradlew wasmWasiWasmtimeTest
 
-### 5. Publishing the extension
-This template includes a GitHub Actions workflow ([`.github/workflows/build.yml`](.github/workflows/build.yml)) that automatically tests, checks, packages, and publishes your `.ewasm` to GitHub Releases.
+# Validate @Extension id, assets, manifest and DSL capabilities
+./gradlew echoCheck
 
-All you need to do:
-- Enable **Read and write permissions** for workflows in your repository settings (**Settings -> Actions -> General -> Workflow permissions**).
-- Push to `main` to publish a nightly pre-release (`nightly-<sha>`), or push a `v*` tag (e.g. `v1.0.0`) to publish a full release marked as **Latest**.
+# Headless host smoke checks (add -PechoTestLive=true for live HTTP)
+./gradlew echoTest
+
+# Build build/echo/jellyfin-1.0.0.ewasm + manifest.json
+./gradlew echoPackage
+```
+
+### Project layout
+
+```
+build.gradle.kts                  # echoExtensionRepo metadata + permissions
+src/commonMain/kotlin/
+  JellyfinExtension.kt            # @Extension("jellyfin") + extension { } DSL
+  JellyfinApi.kt                  # Ktor client, auth header, error mapping
+  JellyfinModels.kt               # kotlinx.serialization DTOs
+  JellyfinSession.kt              # in-memory + credential-vault session store
+  JellyfinMapping.kt              # DTO -> Echo model mapping, image/stream URLs
+src/commonTest/kotlin/
+  JellyfinExtensionTest.kt        # mocked Jellyfin API tests
+```
+
+## Installing
+
+Run `./gradlew echoPackage` and install `build/echo/jellyfin-1.0.0.ewasm` in Echo (open, share, or drag-and-drop it into the app on Android, Desktop, iOS, or Web). Then sign in with your Jellyfin server URL, username and password.
+
+## Publishing
+
+The included GitHub Actions workflow (`.github/workflows/build.yml`) tests, checks, packages and attaches the `.ewasm` to GitHub Releases on pushes to `main` (nightly pre-release) and `v*` tags (full release). Enable **Settings → Actions → General → Workflow permissions → Read and write permissions** in your repository.
